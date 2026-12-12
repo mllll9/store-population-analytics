@@ -241,6 +241,7 @@
                     }
                 });
 
+                
 // (B) 유동인구 차트 업데이트
             const purposeSelect = document.getElementById('purposeSelect');
             const purposeText = purposeSelect
@@ -257,15 +258,14 @@
                 const found = popData.population.find(p => p.time_nm === label && p.gender === '여성');
                 return found ? Number(found.avg_ratio) : 0;
             });
+            const peakRatioValues = timeLabels.map((_, idx) => {
+                return Number(Math.max(maleValues[idx], femaleValues[idx]).toFixed(2));
+            });
 
             myChart.data.labels = timeLabels;
 
-            if (isBusinessHourMode) {
-                // 시간대별 주도 비율(남녀 중 높은 비율)로 굴곡 있는 단일 꺾은선 표시
-                const peakRatioValues = timeLabels.map((_, idx) => {
-                    return Number(Math.max(maleValues[idx], femaleValues[idx]).toFixed(2));
-                });
-
+            if (isBusinessHourMode) 
+            {
                 myChart.data.datasets = [
                     {
                         label: '시간대별 주요 유동인구 비율(%)',
@@ -277,8 +277,8 @@
                     }
                 ];
                 myChart.options.scales.y = { min: 40, max: 65 };
-            } else {
-                // 그 외 목적 선택 시 남녀 성별 각각 2개 꺾은선 표시
+            } else 
+            {
                 myChart.data.datasets = [
                     {
                         label: '남성 유동인구 비율(%)',
@@ -302,8 +302,9 @@
             }
 
             myChart.update();
+                
 
-                // (C) 데이터 분석 기반 최종 제언 자동 생성
+// (C) 데이터 분석 기반 최종 제언 자동 생성
                 const totalStores = storeData.totalCount;
                 const recBox = document.getElementById('aiRecommendation');
 
@@ -320,24 +321,42 @@
                         const topCategoryName = topCategoryEntry ? topCategoryEntry[0] : '상가';
                         const topCategoryCount = topCategoryEntry ? topCategoryEntry[1] : 0;
 
-                        let peakItem = null;
-                        popData.population.forEach(item => {
-                            if (!peakItem || Number(item.avg_ratio) > Number(peakItem.avg_ratio)) {
-                                peakItem = item;
-                            }
-                        });
-
                         const storeSummaryText = totalStores > 0
                             ? `상가 데이터(표본 ${totalStores}건, 선택 업종: <b>${category}</b>) 분석 결과, 현재 구역 내에서는 <b>'${topCategoryName}'</b> 업종이 <b>${topCategoryCount}건(${Math.round((topCategoryCount / totalStores) * 100)}%)</b>으로 가장 높은 밀집도를 보이고 있습니다.`
                             : `선택하신 조건(<b>${dongName} / ${category}</b>)에 해당하는 상가 점포가 DB 표본 내에 0건으로 조회되어 신규 진입 여지가 있습니다.`;
 
-                        recBox.innerHTML = `
-                            현재 조회된 <b>'${dongName}'</b>의 실제 상권 및 유동인구 융합 분석 결과, 
-                            유동인구 성비 집중도가 가장 두드러지는 시간대는 <b>'${peakItem.time_nm}'</b> 구간으로, 
-                            해당 시간대 <b>${peakItem.gender} 유동인구 비율이 평균 ${peakItem.avg_ratio}%</b>까지 집중되는 패턴을 보입니다. <br><br>
-                            ${storeSummaryText} <br>
-                            <b>따라서, '${peakItem.time_nm}' 시간대에 유입이 급증하는 ${peakItem.gender} 고객층을 겨냥한 맞춤형 상품·서비스를 주력으로 배치하는 입지 전략을 추천합니다.</b>
-                        `;
+                        if (isBusinessHourMode) {
+                            let maxIdx = 0;
+                            for (let i = 1; i < peakRatioValues.length; i++) {
+                                if (peakRatioValues[i] > peakRatioValues[maxIdx]) {
+                                    maxIdx = i;
+                                }
+                            }
+                            const peakTime = timeLabels[maxIdx] || '해당 시간대';
+                            const peakRatio = peakRatioValues[maxIdx] ?? 0;
+
+                            recBox.innerHTML = `
+                                현재 조회된 <b>'${dongName}'</b>의 시간대별 유동인구 흐름 분석 결과,
+                                주요 유동인구 비율이 가장 높게 나타나는 시간대는 <b>'${peakTime}'</b> 구간(최대 <b>${peakRatio}%</b>)입니다. <br><br>
+                                ${storeSummaryText} <br>
+                                <b>따라서, '${peakTime}' 시간대 전후로 영업시간과 매장 인력·재고를 집중 운영하는 영업시간 최적화 전략을 추천합니다.</b>
+                            `;
+                        } else {
+                            let peakItem = null;
+                            popData.population.forEach(item => {
+                                if (!peakItem || Number(item.avg_ratio) > Number(peakItem.avg_ratio)) {
+                                    peakItem = item;
+                                }
+                            });
+
+                            recBox.innerHTML = `
+                                현재 조회된 <b>'${dongName}'</b>의 실제 상권 및 유동인구 융합 분석 결과, 
+                                유동인구 성비 집중도가 가장 두드러지는 시간대는 <b>'${peakItem.time_nm}'</b> 구간으로, 
+                                해당 시간대 <b>${peakItem.gender} 유동인구 비율이 평균 ${peakItem.avg_ratio}%</b>까지 집중되는 패턴을 보입니다. <br><br>
+                                ${storeSummaryText} <br>
+                                <b>따라서, '${peakItem.time_nm}' 시간대에 유입이 급증하는 ${peakItem.gender} 고객층을 겨냥한 맞춤형 상품·서비스를 주력으로 배치하는 입지 전략을 추천합니다.</b>
+                            `;
+                        }
                     }
                 }
 
