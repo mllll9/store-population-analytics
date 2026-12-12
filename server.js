@@ -135,6 +135,10 @@ app.get('/api/population', async (req, res) => {
     }
 });
 
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'daejeon_seogu_dashboard_final.html'));
+});
+
 app.listen(PORT, () => {
     console.log(`🚀 서버 실행 중: http://localhost:${PORT}/daejeon_seogu_dashboard_final.html`);
 });
