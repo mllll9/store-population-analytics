@@ -241,21 +241,67 @@
                     }
                 });
 
-                // (B) 유동인구 차트 업데이트
-                const timeLabels = [...new Set(popData.population.map(item => item.time_nm))];
-                const maleValues = timeLabels.map(label => {
-                    const found = popData.population.find(p => p.time_nm === label && p.gender === '남성');
-                    return found ? Number(found.avg_ratio) : 0;
-                });
-                const femaleValues = timeLabels.map(label => {
-                    const found = popData.population.find(p => p.time_nm === label && p.gender === '여성');
-                    return found ? Number(found.avg_ratio) : 0;
+// (B) 유동인구 차트 업데이트
+            const purposeSelect = document.getElementById('purposeSelect');
+            const purposeText = purposeSelect
+                ? purposeSelect.options[purposeSelect.selectedIndex].text
+                : '';
+            const isBusinessHourMode = purposeText.includes('영업시간 최적화');
+
+            const timeLabels = [...new Set(popData.population.map(item => item.time_nm))];
+            const maleValues = timeLabels.map(label => {
+                const found = popData.population.find(p => p.time_nm === label && p.gender === '남성');
+                return found ? Number(found.avg_ratio) : 0;
+            });
+            const femaleValues = timeLabels.map(label => {
+                const found = popData.population.find(p => p.time_nm === label && p.gender === '여성');
+                return found ? Number(found.avg_ratio) : 0;
+            });
+
+            myChart.data.labels = timeLabels;
+
+            if (isBusinessHourMode) {
+                // 시간대별 주도 비율(남녀 중 높은 비율)로 굴곡 있는 단일 꺾은선 표시
+                const peakRatioValues = timeLabels.map((_, idx) => {
+                    return Number(Math.max(maleValues[idx], femaleValues[idx]).toFixed(2));
                 });
 
-                myChart.data.labels = timeLabels;
-                myChart.data.datasets[0].data = maleValues;
-                myChart.data.datasets[1].data = femaleValues;
-                myChart.update();
+                myChart.data.datasets = [
+                    {
+                        label: '시간대별 주요 유동인구 비율(%)',
+                        data: peakRatioValues,
+                        borderColor: '#0f766e',
+                        backgroundColor: 'rgba(15, 118, 110, 0.12)',
+                        fill: true,
+                        tension: 0.4
+                    }
+                ];
+                myChart.options.scales.y = { min: 40, max: 65 };
+            } else {
+                // 그 외 목적 선택 시 남녀 성별 각각 2개 꺾은선 표시
+                myChart.data.datasets = [
+                    {
+                        label: '남성 유동인구 비율(%)',
+                        data: maleValues,
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37,99,235,0.1)',
+                        fill: true,
+                        tension: 0.4
+                    },
+                    {
+                        label: '여성 유동인구 비율(%)',
+                        data: femaleValues,
+                        borderColor: '#dc2626',
+                        backgroundColor: 'rgba(220,38,38,0.05)',
+                        fill: true,
+                        borderDash: [5, 5],
+                        tension: 0.4
+                    }
+                ];
+                myChart.options.scales.y = { min: 30, max: 70 };
+            }
+
+            myChart.update();
 
                 // (C) 데이터 분석 기반 최종 제언 자동 생성
                 const totalStores = storeData.totalCount;
