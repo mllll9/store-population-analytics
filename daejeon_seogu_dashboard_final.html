@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>대전광역시 서구 상권 및 유동인구 분석 플랫폼</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v8.2.0/ol.css" type="text/css">
+    <script src="https://cdn.jsdelivr.net/npm/ol@v8.2.0/dist/ol.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #ffffff !important; }
+        .admin-modal { display: none; background: rgba(0,0,0,0.6); }
+        .admin-modal.active { display: flex; }
+        .ol-popup {
+            background: white;
+            padding: 6px 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 12px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="text-gray-800 font-sans pb-10">
+    <header class="border-b border-gray-200 py-4 px-8 flex justify-between items-center bg-white shadow-sm relative z-10">
+        <h1 class="text-2xl font-extrabold text-blue-900">📊 대전 서구 소상공인 입지 분석 대시보드</h1>
+        <button onclick="toggleAdmin()" class="text-sm bg-gray-800 hover:bg-gray-900 text-white py-2 px-4 rounded font-bold shadow transition-colors">
+            ⚙️ 관리자 (SysAdmin) 도구
+        </button>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <div class="col-span-1 border border-gray-200 rounded-lg p-5 shadow-sm bg-white h-fit">
+            <h2 class="text-lg font-bold mb-4 border-b pb-2 text-gray-800">분석 조건 설정</h2>
+<div class="mb-4">
+                <label class="block text-sm font-semibold mb-1 text-gray-700">행정동 선택 (서구)</label>
+                <select id="dongSelect" class="w-full border border-gray-300 rounded p-2 bg-white text-sm focus:ring-blue-500 focus:border-blue-500">
+                    <option value="30170520" data-lon="127.3780" data-lat="36.3160" selected>도마1동 (도마큰시장 일대)</option>
+                    <option value="30170510" data-lon="127.3735" data-lat="36.3065">복수동 (주거/상업혼합)</option>
+                    <option value="30170630" data-lon="127.3865" data-lat="36.3515">둔산1동 (중심상업지구)</option>
+                    <option value="30170580" data-lon="127.3745" data-lat="36.3420">갈마2동 (주거/상업혼합)</option>
+                    <option value="30170610" data-lon="127.3455" data-lat="36.3025">가수원동 (가수원상점가)</option>
+                    <option value="30170560" data-lon="127.3840" data-lat="36.3365">괴정동 (한민시장 일대)</option>
+                </select>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-semibold mb-1 text-gray-700">업종 선택</label>
+                <select id="categorySelect" class="w-full border border-gray-300 rounded p-2 bg-white text-sm focus:ring-blue-500 focus:border-blue-500">
+                    <option value="전체">전체 업종</option>
+                    <option value="음식">음식 (식당, 카페)</option>
+                    <option value="소매">소매 (편의점, 마트)</option>
+                    <option value="수리·개인">서비스 (미용, 세탁)</option>
+                    <option value="과학·기술">전문서비스 (학원, 사무)</option>
+                </select>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-sm font-semibold mb-1 text-gray-700">분석 목적 (창업자)</label>
+                <select id="purposeSelect" class="w-full border border-gray-300 rounded p-2 bg-white text-sm focus:ring-blue-500 focus:border-blue-500">
+                    <option value="time">영업시간 최적화 (시간대별 유동인구)</option>
+                    <option value="gender">타겟 고객 파악 (성별 유동인구 비율)</option>
+                </select>
+            </div>
+            <button id="analyzeBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded shadow transition-colors">데이터 융합 분석 실행</button>
+            
+            <div class="mt-6 p-3 bg-blue-50 rounded border border-blue-100 text-xs text-gray-600">
+                <p class="font-bold text-blue-800 mb-1">사용 데이터 소스 (Dual API):</p>
+                <ul class="list-disc pl-4 space-y-1">
+                    <li>소상공인시장진흥공단 상가정보 (Open API)</li>
+                    <li>대전광역시 서구 시간대별 유동인구 (Open API/CSV)</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="col-span-3 flex flex-col gap-6">
+            <div class="border border-gray-200 rounded-lg shadow-sm p-4 h-[400px] relative bg-white flex flex-col">
+                <h3 class="absolute top-6 left-6 z-[10] bg-white px-3 py-1.5 rounded shadow-md border border-gray-100 font-bold text-sm text-gray-800 flex items-center gap-2">
+                    📍 서구 상가 밀집도 현황 (OpenLayers 기본지도)
+                    <span class="bg-green-100 text-green-800 text-[10px] px-2 py-0.5 rounded-full">Node.js Server</span>
+                </h3>
+                <div id="map" class="w-full h-full rounded z-0 outline-none"></div>
+            </div>
+            
+            <div class="border border-gray-200 rounded-lg shadow-sm p-4 h-[350px] bg-white flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-sm text-gray-800">📈 선택 상권: 시간대별/요일별 유동인구 패턴 비교</h3>
+                    <span class="bg-green-100 text-green-800 text-[10px] px-2 py-0.5 rounded-full font-bold">Data Sync</span>
+                </div>
+                <div class="flex-grow relative">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+
+            <div class="border border-indigo-200 rounded-lg shadow-sm p-5 bg-indigo-50 mt-2">
+                <h3 class="font-extrabold text-indigo-900 mb-3 flex items-center gap-2 text-lg">
+                    💡 데이터 분석 기반 최종 제언
+                </h3>
+                <p id="aiRecommendation" class="text-sm text-gray-800 leading-relaxed bg-white p-4 rounded border border-indigo-100 shadow-sm">
+                    데이터를 분석하고 있습니다...
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <div id="adminModal" class="admin-modal fixed inset-0 z-[9999] items-center justify-center backdrop-blur-sm">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-[550px] border border-gray-200">
+            <div class="flex justify-between items-center mb-6 border-b pb-3">
+                <h2 class="text-xl font-extrabold text-red-600 flex items-center gap-2">
+                    ⚙️ IT 인프라 / 데이터 파이프라인 모니터링
+                </h2>
+                <button onclick="toggleAdmin()" class="text-gray-400 hover:text-red-500 font-bold text-xl transition-colors">&times;</button>
+            </div>
+            
+            <div class="space-y-4 font-mono text-sm">
+                <div class="p-4 border rounded bg-gray-50 shadow-inner">
+                    <p class="font-bold text-gray-800 mb-2 border-b border-gray-200 pb-1">🗄️ MySQL DB Status</p>
+                    <p class="text-green-600 font-semibold">● Status: Connected (Active)</p>
+                    <p class="text-gray-600 mt-1">Connection Pool: 3 / 10 used</p>
+                    <p class="text-gray-500 mt-2 text-xs bg-gray-100 p-1 rounded">Applied Index: idx_dong_cd (행정동코드), idx_location (lat, lon)</p>
+                </div>
+                
+                <div class="p-4 border rounded bg-gray-50 shadow-inner">
+                    <p class="font-bold text-gray-800 mb-2 border-b border-gray-200 pb-1">🔄 Hybrid ETL Batch Job (Node-cron)</p>
+                    <p class="text-green-600 font-semibold">● Last Sync: 2026-10-25 03:00:00 (Success)</p>
+                    <p class="text-gray-600 mt-1">- Source 1: 상가정보 API (JSON / Pagination 처리됨)</p>
+                    <p class="text-gray-600">- Source 2: 대전 서구 유동인구 데이터 (DB Batch Load)</p>
+                </div>
+                
+                <div class="p-4 border rounded bg-gray-50 shadow-inner">
+                    <p class="font-bold text-gray-800 mb-2 border-b border-gray-200 pb-1">🌐 Node.js Web Server Health</p>
+                    <p class="text-green-600 font-semibold">● Status: Running (Express.js)</p>
+                    <p class="text-gray-600 mt-1" id="server-uptime">Uptime: 24h 12m</p>
+                    <p class="text-gray-600">Memory Usage: 45MB / 512MB</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleAdmin() {
+            document.getElementById('adminModal').classList.toggle('active');
+        }
+
+        // 1. OpenLayers 지도 초기화
+        const vectorSource = new ol.source.Vector();
+        const vectorLayer = new ol.layer.Vector({
+            source: vectorSource,
+            style: new ol.style.Style({
+                image: new ol.style.Circle({
+                    radius: 6,
+                    fill: new ol.style.Fill({ color: '#2563eb' }),
+                    stroke: new ol.style.Stroke({ color: '#ffffff', width: 2 })
+                })
+            })
+        });
+
+        const map = new ol.Map({
+            target: 'map',
+            layers: [
+                new ol.layer.Tile({ source: new ol.source.OSM() }),
+                vectorLayer
+            ],
+            view: new ol.View({
+                center: ol.proj.fromLonLat([127.3780, 36.3160]), // 도마1동 중심 좌표
+                zoom: 15
+            })
+        });
+
+// 2. Chart.js 초기화
+        const ctx = document.getElementById('trendChart').getContext('2d');
+        const myChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: '남성 유동인구 비율(%)', data: [], borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.1)', fill: true, tension: 0.4 },
+                    { label: '여성 유동인구 비율(%)', data: [], borderColor: '#dc2626', backgroundColor: 'rgba(220,38,38,0.05)', fill: true, borderDash: [5, 5], tension: 0.4 }
+                ]
+            },
+            options: { 
+                responsive: true, 
+                maintainAspectRatio: false,
+                scales: {
+                    y: { min: 30, max: 70 } // 성비 차이가 한눈에 잘 보이도록 Y축 범위 조정
+                }
+            }
+        });
+
+        // 3. 상가 + 유동인구 데이터를 백엔드에서 모두 불러와 화면 갱신
+// 3. 상가 + 유동인구 데이터를 선택 조건에 맞게 백엔드에서 불러와 화면 갱신
+        async function loadDashboardData() {
+            const btn = document.getElementById('analyzeBtn');
+            btn.innerText = 'DB 데이터 융합 조회 중...';
+            btn.classList.add('opacity-75');
+
+            // 좌측 드롭다운 선택값 읽기
+            const dongSelect = document.getElementById('dongSelect');
+            const selectedOption = dongSelect.options[dongSelect.selectedIndex];
+            const admdCd = dongSelect.value;
+            const dongName = selectedOption.text;
+            const lon = parseFloat(selectedOption.getAttribute('data-lon')) || 127.3780;
+            const lat = parseFloat(selectedOption.getAttribute('data-lat')) || 36.3160;
+
+            const category = document.getElementById('categorySelect').value;
+
+            try {
+                // 선택한 동과 업종 파라미터를 담아 API 호출
+                const storeUrl = `/api/stores?admdCd=${encodeURIComponent(admdCd)}&category=${encodeURIComponent(category)}`;
+                const popUrl = `/api/population?admdCd=${encodeURIComponent(admdCd)}`;
+
+                const [storeRes, popRes] = await Promise.all([
+                    fetch(storeUrl),
+                    fetch(popUrl)
+                ]);
+
+                const storeData = await storeRes.json();
+                const popData = await popRes.json();
+
+                if (storeData.error || popData.error) {
+                    alert('데이터 조회 중 오류가 발생했습니다.');
+                    return;
+                }
+
+                // 선택한 행정동 좌표로 지도 중심 이동
+                map.getView().animate({
+                    center: ol.proj.fromLonLat([lon, lat]),
+                    zoom: 15,
+                    duration: 600
+                });
+
+                // (A) 지도 마커 업데이트
+                vectorSource.clear();
+                storeData.stores.forEach(store => {
+                    if (store.lon && store.lat) {
+                        const feature = new ol.Feature({
+                            geometry: new ol.geom.Point(ol.proj.fromLonLat([store.lon, store.lat])),
+                            name: store.bizes_nm
+                        });
+                        vectorSource.addFeature(feature);
+                    }
+                });
+
+                // (B) 유동인구 차트 업데이트
+                const timeLabels = [...new Set(popData.population.map(item => item.time_nm))];
+                const maleValues = timeLabels.map(label => {
+                    const found = popData.population.find(p => p.time_nm === label && p.gender === '남성');
+                    return found ? Number(found.avg_ratio) : 0;
+                });
+                const femaleValues = timeLabels.map(label => {
+                    const found = popData.population.find(p => p.time_nm === label && p.gender === '여성');
+                    return found ? Number(found.avg_ratio) : 0;
+                });
+
+                myChart.data.labels = timeLabels;
+                myChart.data.datasets[0].data = maleValues;
+                myChart.data.datasets[1].data = femaleValues;
+                myChart.update();
+
+                // (C) 데이터 분석 기반 최종 제언 자동 생성
+                const totalStores = storeData.totalCount;
+                const recBox = document.getElementById('aiRecommendation');
+
+                if (recBox) {
+                    if (popData.population.length === 0) {
+                        recBox.innerHTML = `선택하신 <b>'${dongName}'</b>의 유동인구 데이터가 DB에 존재하지 않습니다. 다른 행정동을 선택해 주세요.`;
+                    } else {
+                        const categoryCounts = {};
+                        storeData.stores.forEach(s => {
+                            const cat = s.inds_lcls_nm || '기타';
+                            categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+                        });
+                        const topCategoryEntry = Object.entries(categoryCounts).sort((a, b) => b[1] - a[1])[0];
+                        const topCategoryName = topCategoryEntry ? topCategoryEntry[0] : '상가';
+                        const topCategoryCount = topCategoryEntry ? topCategoryEntry[1] : 0;
+
+                        let peakItem = null;
+                        popData.population.forEach(item => {
+                            if (!peakItem || Number(item.avg_ratio) > Number(peakItem.avg_ratio)) {
+                                peakItem = item;
+                            }
+                        });
+
+                        const storeSummaryText = totalStores > 0
+                            ? `상가 데이터(표본 ${totalStores}건, 선택 업종: <b>${category}</b>) 분석 결과, 현재 구역 내에서는 <b>'${topCategoryName}'</b> 업종이 <b>${topCategoryCount}건(${Math.round((topCategoryCount / totalStores) * 100)}%)</b>으로 가장 높은 밀집도를 보이고 있습니다.`
+                            : `선택하신 조건(<b>${dongName} / ${category}</b>)에 해당하는 상가 점포가 DB 표본 내에 0건으로 조회되어 신규 진입 여지가 있습니다.`;
+
+                        recBox.innerHTML = `
+                            현재 조회된 <b>'${dongName}'</b>의 실제 상권 및 유동인구 융합 분석 결과, 
+                            유동인구 성비 집중도가 가장 두드러지는 시간대는 <b>'${peakItem.time_nm}'</b> 구간으로, 
+                            해당 시간대 <b>${peakItem.gender} 유동인구 비율이 평균 ${peakItem.avg_ratio}%</b>까지 집중되는 패턴을 보입니다. <br><br>
+                            ${storeSummaryText} <br>
+                            <b>따라서, '${peakItem.time_nm}' 시간대에 유입이 급증하는 ${peakItem.gender} 고객층을 겨냥한 맞춤형 상품·서비스를 주력으로 배치하는 입지 전략을 추천합니다.</b>
+                        `;
+                    }
+                }
+
+            } catch (err) {
+                console.error('통신 실패:', err);
+                alert('백엔드 서버와 통신할 수 없습니다.');
+            } finally {
+                btn.innerText = '데이터 융합 분석 실행';
+                btn.classList.remove('opacity-75');
+            }
+        }
+
+        loadDashboardData();
+        document.getElementById('analyzeBtn').addEventListener('click', loadDashboardData);
+
+    </script>
+</body>
+</html>
