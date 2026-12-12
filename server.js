@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 const express = require('express');
 const path = require('path');
 const mysql = require('mysql2/promise');
@@ -8,18 +10,18 @@ const PORT = 3000;
 
 // 1. SSH 및 DB 설정
 const sshConfig = {
-    host: '',
-    port: '',
-    username: '',
-    password: ''
+    host: process.env.SSH_HOST,
+    port: Number(process.env.SSH_PORT) || 22,
+    username: process.env.SSH_USER,
+    password: process.env.SSH_PASSWORD
 };
 
 const dbConfig = {
-    host: '127.0.0.1',
-    port: '',
-    user: '',
-    password: '',
-    database: ''
+    host: process.env.DB_HOST || '127.0.0.1',
+    port: Number(process.env.DB_PORT) || 3306,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME
 };
 
 app.use(express.static(__dirname));
